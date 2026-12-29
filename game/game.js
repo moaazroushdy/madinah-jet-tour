@@ -519,7 +519,8 @@ try{const sv=JSON.parse(localStorage.getItem('madinahJet')||'null');
  if(sv){S.score=sv.score||0;S.coins=sv.coins||0;S.level=sv.level||1;addFaith(sv.faith||0);
   (sv.visited||[]).forEach(id=>{const L=LANDMARKS.find(l=>l.id===id);if(L&&!L.visited){L.visited=true;S.visitedCount++;}});updateQuest();}}catch(e){}
 const compassNames=['شمال','شمال شرق','شرق','جنوب شرق','جنوب','جنوب غرب','غرب','شمال غرب'];
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clockT.getDelta(),.05);elapsed+=dt;
+let frameCount=0;const STILL=new URLSearchParams(location.search).get('still');
+function animate(){requestAnimationFrame(animate);frameCount++;if(STILL&&frameCount>70)return;const dt=Math.min(clockT.getDelta(),.05);elapsed+=dt;
  if(S.started&&!S.paused){
   // flight physics: fighter bank-to-turn, pitch, throttle, afterburner
   const bankIn=(keys.KeyA||keys.ArrowLeft?-1:0)+(keys.KeyD||keys.ArrowRight?1:0)+joyX;
