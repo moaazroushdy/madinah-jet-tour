@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>نور المدينة — جولة الجيت المجنّح</title>
+<link rel="stylesheet" href="style.css">
+<script>window.addEventListener('error',e=>{const d=document.createElement('div');d.id='jsError';d.textContent='JSERROR: '+e.message+' @'+e.lineno;document.body&&document.body.appendChild(d);});</script>
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="speedLines"></div>
+  <div id="topbar">
+    <div class="pill">🤍 نور الإيمان <div id="faithBar"><div id="faithFill"></div></div><span id="faithNum">0</span></div>
+    <div class="pill">⭐ <span id="score">0</span> 🔥 <span id="combo">x1</span></div>
+    <div class="pill" id="modePill">🛤️ وضع المسار</div>
+    <div class="pill" id="jetPill">🦅 جيت مجنّح</div>
+    <div class="pill">🧭 <span id="compass">شمال</span> · <span id="speed">0</span> كم/س · <span id="alt">0</span>م</div>
+    <div class="pill">🪙 <span id="coins">0</span> · 🗝️ <span id="keys">0</span></div>
+    <div class="pill">⬆️ <span id="levelNum">1</span><div id="xpBar"><div id="xpFill"></div></div></div>
+    <div class="pill" id="chapterPill">📖 الفصل 1/5</div>
+    <div class="pill">⚡ <div id="energyBar"><div id="energyFill"></div></div><span id="energyNum">85</span></div>
+    <div class="pill">📏 <span id="distNum">0</span> كم</div>
+  </div>
+  <canvas id="minimap" width="180" height="180"></canvas>
+  <div id="quest"></div>
+  <div id="missions"></div>
+  <div id="restCard" class="hidden"><h2>🌴 استراحة في بستان تمر</h2><p>نفدت طاقتك. اجلس في ظل نخلة، كُل تمر العجوة واشرب ماءً، ثم أكمل جولة نور المدينة.</p><button id="restBtn">تزود وأكمل 💧</button></div>
+  <div id="storyCard" class="hidden"><h2 id="storyTitle"></h2><p id="storyBody"></p><div id="storyGoal"></div><button id="storyBtn">يلا بينا 🦅</button></div>
+  <div id="infoCard" class="hidden"><h2 id="infoTitle"></h2><p id="infoBody"></p><div id="infoDist"></div></div>
+  <div id="toast" class="hidden"></div>
+  <div id="help">🦅 W/S خانق · A/D ميلان مقاتلة · الأسهم/الماوس رفع وخفض · Space حارق لاحق · Shift فرامل هوائية · <b>G</b> تحوّل جيت/جيت باك · <b>F</b> حر/مسار · <b>T</b> زمن · <b>C</b> كاميرا · <b>P</b> إيقاف · <b>M</b> صوت</div>
+  <div class="pill sndPill"><button id="sndBtn">🔊</button><input id="volSlider" type="range" min="0" max="100" value="70"></div>
+  <div id="touch">
+    <div id="joyBase"><div id="joyKnob"></div></div>
+    <div id="mobileBtns">
+      <button id="btnBoost">🔥<small>حارق</small></button>
+      <button id="btnBrake">🛑<small>فرامل</small></button>
+      <button id="btnJet">🦅<small>تحوّل</small></button>
+      <button id="btnMode">🛤️<small>مسار/حر</small></button>
+      <button id="btnTime">🌅<small>الزمن</small></button>
+      <button id="btnStory">📖<small>القصة</small></button>
+      <button id="btnPhoto">📸<small>تصوير</small></button>
+    </div>
+    <div id="thrWrap"><label>الخانق</label><input id="throttle" type="range" min="0" max="100" value="45"></div>
+  </div>
+  <div id="start">
+    <h1>🕌 نور المدينة</h1>
+    <p>طِر بجيت مجنّح بأسلوب المقاتلات الشبحية فوق المدينة المنورة،<br>اجمع كرات النور وافتح صناديق الكنز، واخرج من المسار متى شئت<br>للسياحة بين 22 معلمًا: المسجد النبوي وقباء وأحد والقبلتين والبقيع…<br>هالتك البيضاء تكبر كل ما زاد نور إيمانك 🤍 اضغط G للتحوّل بين الجيت باك والمقاتلة 🦅</p>
+    <button id="startBtn">ابدأ الطيران 🦅</button>
+    <p class="small">مشاهدة المعالم المقدسة من الخارج ومن ارتفاع محترم · الاتجاهات طبق الواقع والمسافات مضغوطة للعب</p>
+  </div>
+</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
