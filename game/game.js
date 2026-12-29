@@ -14,7 +14,7 @@ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updat
 {const pm=new THREE.PMREMGenerator(renderer);const es=new THREE.Scene();es.background=new THREE.Color(0x8fbcdf);
  const g=new THREE.Mesh(new THREE.SphereGeometry(50,16,12),new THREE.MeshBasicMaterial({side:THREE.BackSide,color:0xa8cfee}));
  const sb=new THREE.Mesh(new THREE.SphereGeometry(6,12,8),new THREE.MeshBasicMaterial({color:0xfff2c0}));sb.position.set(30,28,10);
- es.add(g,sb);scene.environment=pm.fromScene(es,.04).texture;}
+ es.add(g,sb);if(!new URLSearchParams(location.search).get('lite'))scene.environment=pm.fromScene(es,.04).texture;}
 const sun=new THREE.DirectionalLight(0xfff1d6,2.7);sun.position.set(900,1300,500);sun.castShadow=true;
 sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-750,right:750,top:750,bottom:-750,near:100,far:3600});
 sun.shadow.bias=-0.0004;sun.shadow.normalBias=2.2;sun.shadow.radius=5;
@@ -57,7 +57,7 @@ const M={marble:new THREE.MeshStandardMaterial({map:marbleTex,roughness:.3,metal
  green:new THREE.MeshStandardMaterial({color:0x2e7d46,roughness:.9}),
  palmGreen:new THREE.MeshStandardMaterial({color:0x3f9e4d,roughness:.85,flatShading:true}),
  trunk:new THREE.MeshStandardMaterial({color:0x7a5a38,roughness:1}),
- jet:new THREE.MeshStandardMaterial({color:0x59636e,roughness:.32,metalness:.78,flatShading:true}),
+ jet:new THREE.MeshStandardMaterial({color:0x8b96a3,roughness:.38,metalness:.5,flatShading:true}),
  jetDark:new THREE.MeshStandardMaterial({color:0x2c333c,roughness:.4,metalness:.7,flatShading:true}),
  canopy:new THREE.MeshStandardMaterial({color:0xffb84d,roughness:.08,metalness:.6,transparent:true,opacity:.82}),
  skin:new THREE.MeshStandardMaterial({color:0xe8b48c,roughness:.65}),
@@ -150,15 +150,15 @@ function mosque(x,z,w,d,minarets,domeMat,rot=0){const g=new THREE.Group();g.posi
 // Prophet's Mosque: vast marble courtyards, retractable umbrella canopies, green dome SE, 10 minarets
 {const g=new THREE.Group();scene.add(g);
  const court=cyl(255,268,7,M.marble,0,3.5,0,64,g);
- box(330,30,240,M.white,0,22,-10,g);box(342,6,252,M.cream,0,39,-10,g);
+ box(330,44,240,M.white,0,29,-10,g);box(342,6,252,M.cream,0,53,-10,g);
  for(let i=-7;i<=7;i++){box(9,20,2,M.stone,i*21,18,112,g);box(9,20,2,M.stone,i*21,18,-132,g);}
  // rows of white domes on roof
- for(let ix=-3;ix<=3;ix++)for(let iz=-2;iz<=1;iz++){if(ix>1&&iz>0)continue;dome(ix*44,42,-10+iz*52,15,M.white,g);}
+ for(let ix=-3;ix<=3;ix++)for(let iz=-2;iz<=1;iz++){if(ix>1&&iz>0)continue;dome(ix*44,56,-10+iz*52,15,M.white,g);}
  // GREEN DOME (southeast part of mosque)
- cyl(30,34,34,M.cream,118,59,58,24,g);
+ cyl(30,34,34,M.cream,118,73,58,24,g);
  const gd=new THREE.Mesh(new THREE.SphereGeometry(30,28,18,0,Math.PI*2,0,Math.PI/2),M.greenDome);
- gd.position.set(118,76,58);gd.scale.y=1.25;gd.castShadow=true;g.add(gd);
- cyl(.8,.8,26,M.gold,118,122,58,8,g);sph(3,M.gold,118,138,58,g);
+ gd.position.set(118,90,58);gd.scale.y=1.25;gd.castShadow=true;g.add(gd);
+ cyl(.8,.8,26,M.gold,118,136,58,8,g);sph(3,M.gold,118,152,58,g);
  // umbrella canopies in courtyards
  const umbMat=new THREE.MeshStandardMaterial({color:0xf3ead2,roughness:.75,side:THREE.DoubleSide});
  for(let i=0;i<26;i++){const a=i/26*Math.PI*2,x=Math.cos(a)*215,z=Math.sin(a)*215;
@@ -313,7 +313,7 @@ const wingL=makeWing(-1),wingR=makeWing(1);
  const st=shapeMesh([[0,1.4],[s*5.4,-1.6],[s*5.4,-3],[0,-3.2]],.45,M.jetDark);
  st.rotation.x=Math.PI/2;st.position.set(s*2.2,.2,-7.4);jetGroup.add(st);});
 // rider: smiling pilot in white thobe + red-check ghutra, visible above canopy line
-const rider=new THREE.Group();rider.position.set(0,2.2,4.4);jetGroup.add(rider);
+const rider=new THREE.Group();rider.position.set(0,2.2,4.4);rider.scale.setScalar(1.3);jetGroup.add(rider);
 {const torso=cyl(1.25,1.6,3.4,M.thobe,0,1.2,0,12,rider);
  const head=sph(1.45,M.skin,0,3.9,0,rider);
  const ghutra=new THREE.Mesh(new THREE.ConeGeometry(1.85,2.6,10),new THREE.MeshStandardMaterial({color:0xc23b2e,roughness:.85}));
@@ -559,7 +559,7 @@ function animate(){requestAnimationFrame(animate);frameCount++;if(STILL&&frameCo
   const fold=1-S.transformT;
   wingL.rotation.z=fold*1.25;wingR.rotation.z=-fold*1.25;
   wingL.scale.setScalar(.45+.55*S.transformT);wingR.scale.setScalar(.45+.55*S.transformT);
-  jetGroup.scale.setScalar(.72+.28*S.transformT);
+  jetGroup.scale.setScalar(.5+.22*S.transformT);
   if(window.__tanks)window.__tanks.visible=fold>.35;
   rider.position.y=2.2+fold*1.6;
   // afterburner visuals + contrails
@@ -644,7 +644,7 @@ function animate(){requestAnimationFrame(animate);frameCount++;if(STILL&&frameCo
   b.rotation.y=-u.a;const f=Math.sin(elapsed*11+u.r)*.75;u.w1.rotation.z=f;u.w2.rotation.z=-f;
   if(Math.random()<.0007)sfx.bird();});
  // camera: chase with FOV kick on boost
- const camDist=[58,34,86][S.camMode],camH=[17,9,30][S.camMode];
+ const camDist=[72,40,96][S.camMode],camH=[20,10,34][S.camMode];
  const back=new THREE.Vector3(-Math.sin(S.heading)*camDist,camH,-Math.cos(S.heading)*camDist);
  const desired=S.pos.clone().add(back);
  camera.position.lerp(desired,Math.min(1,dt*4.4));
