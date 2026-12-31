@@ -678,3 +678,228 @@ window.__game={S,LANDMARKS,orbs,chests,player,toggleJet,toggleMode,cycleTime,sho
   if(v==='night'){set(320,210,520,Math.PI*1.08);S.timeIdx=1;cycleTime();}
   if(v==='jetpack'){set(-200,140,380,Math.PI*.9);toggleJet();}
   camera.position.set(S.pos.x-Math.sin(S.heading)*58,S.pos.y+17,S.pos.z-Math.cos(S.heading)*58);}}
+
+// ================= V4: story missions, NPC guides, ring race, garage, weather, music, achievements =================
+const V4={questIdx:0,race:{on:false,idx:0,t0:0,best:+(localStorage.getItem('madinahBest')||0)},
+ weather:0,weatherT:0,music:false,musicStep:0,musicT:0,photo:false,filter:0,
+ ach:JSON.parse(localStorage.getItem('madinahAch')||'[]'),skin:0,up:{engine:0,magnet:0,halo:0},
+ daily:JSON.parse(localStorage.getItem('madinahDaily')||'null'),balloons:[],balloonScore:0,ng:+(localStorage.getItem('madinahNG')||0)};
+const $v4=(t,cls,html)=>{const d=document.createElement(t);if(cls)d.className=cls;if(html)d.innerHTML=html;return d;};
+// ---- UI dock + panels ----
+const dock=$v4('div','v4dock');document.body.appendChild(dock);
+const panel=$v4('div','v4panel hidden');document.body.appendChild(panel);
+const raceHud=$v4('div','v4race hidden');document.body.appendChild(raceHud);
+const arrowHud=$v4('div','v4arrow');document.body.appendChild(arrowHud);
+function showPanel(html){panel.innerHTML=html+'<button class="v4close" onclick="document.querySelector(\'.v4panel\').classList.add(\'hidden\')">إغلاق ✖</button>';panel.classList.remove('hidden');}
+const dockBtn=(label,fn)=>{const b=$v4('button','',label);b.onclick=()=>{initAudio();fn();};dock.appendChild(b);return b;};
+// ---- NPC guides at landmarks (respectful, outside sacred areas) ----
+const npcNames=['المرشد سالم','المرشدة نورة','العم أبو فهد','المرشد يوسف','الحاجة أم خالد','المرشد عمر','الشاب ريان','المرشدة سارة'];
+const npcLines=['أهلًا بك في مدينة النور! طِر حول المعالم واجمع النور.','هل جرّبت سباق الحلقات؟ زر R يبدأ السباق!','تمر العجوة يمنحك طاقة، ابحث عنه في البساتين.','زر G يحوّل جيتك بين المقاتلة والجيت باك.','الورشة تطوّر محركك وهالتك بالعملات.','صوّر أجمل لقطة بزر V، وبدّل الفلاتر!','المطر والغبار يغيّران الطيران، انتبه للرياح.','كل معلم تزوره يكبر نور هالتك.'];
+const npcs=[];
+LANDMARKS.slice(0,16).forEach((L,i)=>{
+ if(Math.hypot(L.x,L.z)<340)return;
+ const g=new THREE.Group();const a=i*2.4;g.position.set(L.x+Math.cos(a)*(L.r*.8+18),0,L.z+Math.sin(a)*(L.r*.8+18));scene.add(g);
+ const robeCol=[0xffffff,0x2e5f8a,0x7a4a2b,0x3f7a52,0x5b4a8a][i%5];
+ cyl(1.5,2.1,6.4,new THREE.MeshStandardMaterial({color:robeCol,roughness:.85}),0,3.2,0,10,g);
+ sph(1.55,M.skin,0,7.6,0,g);
+ const cap=new THREE.Mesh(new THREE.ConeGeometry(1.9,2.4,10),new THREE.MeshStandardMaterial({color:i%2?0xc23b2e:0xf5f0e0,roughness:.9}));
+ cap.position.y=9.3;g.add(cap);
+ sph(.18,new THREE.MeshBasicMaterial({color:0x1a1a1a}),-.55,7.8,1.4,g);
+ sph(.18,new THREE.MeshBasicMaterial({color:0x1a1a1a}),.55,7.8,1.4,g);
+ const armL=cyl(.45,.45,4.6,new THREE.MeshStandardMaterial({color:robeCol}),-2.3,4.6,0,8,g);
+ const armR=cyl(.45,.45,4.6,new THREE.MeshStandardMaterial({color:robeCol}),2.3,4.6,0,8,g);
+ armR.rotation.z=-2.4; // waving arm up
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(4.6,.35,8,28),new THREE.MeshBasicMaterial({color:0xffd77a,transparent:true,opacity:.85}));
+ ring.rotation.x=Math.PI/2;ring.position.y=.6;g.add(ring);
+ const beam=new THREE.Mesh(new THREE.ConeGeometry(3,60,10,1,true),new THREE.MeshBasicMaterial({color:0xffd77a,transparent:true,opacity:.14,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+ beam.position.y=34;g.add(beam);
+ npcs.push({g,armR,ring,name:npcNames[i%npcNames.length],line:npcLines[i%npcLines.length],ph:i*1.7,cool:0,place:L.name});
+});
+// ---- story quest chain ----
+const questChain=[
+ {id:'quba',t:'رسالة إلى قباء',b:'المرشد سالم يطلب إيصال رسالة ترحيب إلى مسجد قباء جنوبًا.',r:120},
+ {id:'qiblatain',t:'نور القبلتين',b:'حلّق حول مسجد القبلتين حيث تحوّلت القبلة.',r:140},
+ {id:'uhud',t:'سلام عند أحد',b:'مرّ باحترام قرب جبل أحد ومقبرة الشهداء.',r:160},
+ {id:'railway',t:'قطار الحجاز',b:'زر محطة سكة حديد الحجاز التاريخية.',r:140},
+ {id:'aqiq',t:'وادي العقيق',b:'اتبع وادي العقيق غرب المدينة.',r:160},
+ {id:'awali',t:'تمر العوالي',b:'اجمع تمر العجوة من بساتين العوالي.',r:180},
+ {id:'airport',t:'بوابة الزوار',b:'حلّق قرب مطار الأمير محمد بن عبدالعزيز.',r:180},
+ {id:'prophet',t:'خاتمة النور',b:'عد وحلّق من ارتفاع محترم حول المسجد النبوي لتكتمل الرحلة.',r:300}];
+const questMarker=new THREE.Mesh(new THREE.ConeGeometry(16,300,16,1,true),
+ new THREE.MeshBasicMaterial({color:0x7be4ff,transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+scene.add(questMarker);
+function questTarget(){return LANDMARKS.find(l=>l.id===questChain[Math.min(V4.questIdx,questChain.length-1)].id);}
+function showQuest(){const q=questChain[V4.questIdx];
+ if(!q){showPanel('<h2>🏆 أكملت قصة نور المدينة!</h2><p>كل الرسائل وصلت. العب سباق الحلقات، طوّر جيتك في الورشة، أو ابدأ جولة جديدة بمستوى أصعب (New Game+).</p><button class="v4big" id="ngBtn">🔁 جولة جديدة +</button>');
+  const b=document.getElementById('ngBtn');if(b)b.onclick=newGamePlus;return;}
+ showPanel(`<h2>📜 المهمة ${V4.questIdx+1}/${questChain.length}: ${q.t}</h2><p>${q.b}</p><p>🎁 المكافأة: ${q.r} عملة · اتبع العمود السماوي والسهم أعلى الشاشة.</p>`);}
+// ---- ring race ----
+const rings=[];const ringMat=new THREE.MeshStandardMaterial({color:0xffd77a,emissive:0xffaa00,emissiveIntensity:1.4,roughness:.3,metalness:.6});
+const ringMatNext=new THREE.MeshStandardMaterial({color:0x7be4ff,emissive:0x22aaff,emissiveIntensity:2,roughness:.3});
+for(let i=0;i<12;i++){const a=i/12*Math.PI*2,r=620+Math.sin(i*2.1)*260;
+ const x=Math.cos(a)*r,z=Math.sin(a)*r,y=110+((i*37)%120);
+ const m=new THREE.Mesh(new THREE.TorusGeometry(26,2.2,12,40),ringMat);
+ m.position.set(x,y,z);m.lookAt(Math.cos(a+.5)*r,y,Math.sin(a+.5)*r);scene.add(m);
+ rings.push({m,x,y,z});}
+function startRace(){V4.race.on=true;V4.race.idx=0;V4.race.t0=performance.now();
+ raceHud.classList.remove('hidden');toast('🏁 سباق الحلقات بدأ! مرّ من الحلقة السماوية',3200);sfx.level();}
+function endRace(){const t=(performance.now()-V4.race.t0)/1000;V4.race.on=false;raceHud.classList.add('hidden');
+ const best=!V4.race.best||t<V4.race.best;if(best){V4.race.best=t;localStorage.setItem('madinahBest',t);}
+ const reward=Math.max(80,Math.round(600-t*3));S.coins+=reward;addScore(200);sfx.chest();
+ showPanel(`<h2>🏁 أنهيت سباق الحلقات!</h2><p>⏱️ وقتك: <b>${t.toFixed(1)} ثانية</b>${best?' — رقم قياسي جديد! 🏆':''}<br>أفضل وقت: ${V4.race.best.toFixed(1)} ثانية<br>🎁 +${reward} عملة</p><button class="v4big" onclick="window.__v4.startRace();document.querySelector('.v4panel').classList.add('hidden')">🔁 العب تاني</button>`);
+ unlock('racer');}
+// ---- balloons mini-game ----
+function spawnBalloons(){V4.balloons.forEach(b=>scene.remove(b.g));V4.balloons=[];V4.balloonScore=0;
+ for(let i=0;i<10;i++){const a=Math.random()*6.28,r=480+Math.random()*900;
+  const g=new THREE.Group();g.position.set(Math.cos(a)*r,100+Math.random()*130,Math.sin(a)*r);scene.add(g);
+  const col=[0xff5a4d,0x4da3ff,0xffd23f,0x7be495,0xc77dff][i%5];
+  const b=sph(7,new THREE.MeshStandardMaterial({color:col,roughness:.35,emissive:col,emissiveIntensity:.35}),0,0,0,g);
+  b.scale.y=1.2;cyl(.12,.12,10,M.white,0,-12,0,5,g);box(3,3,3,M.gold,0,-19,0,g);
+  V4.balloons.push({g,taken:false,ph:Math.random()*6});}
+ toast('🎈 لعبة البالونات: المس 10 بالونات ملوّنة!',3600);}
+// ---- garage: skins + upgrades ----
+const skins=[['فضي شبحي',0x8b96a3,0x2c333c],['ذهبي ملكي',0xd9a821,0x6b4a00],['أخضر المدينة',0x1e7a4a,0x0d3d24],
+ ['أحمر صقر',0xc23b2e,0x4a1008],['أزرق سماوي',0x3d7ac2,0x122c4a],['بنفسجي ليلي',0x6b4a9e,0x241238],['أبيض نور',0xf5f2ea,0x9a8f74]];
+function applySkin(){const s=skins[V4.skin%skins.length];M.jet.color.setHex(s[1]);M.jetDark.color.setHex(s[2]);
+ toast('🎨 لون الجيت: '+s[0]);}
+function showGarage(){showPanel(`<h2>🛠️ ورشة الجيت</h2><p>🪙 عملاتك: <b>${S.coins}</b></p>
+ <p>🎨 اللون الحالي: <b>${skins[V4.skin%skins.length][0]}</b></p>
+ <button class="v4big" id="skinBtn">🎨 بدّل اللون (50🪙)</button>
+ <p>🚀 محرك مستوى ${V4.up.engine}/5 — سرعة وطاقة أكثر</p><button class="v4big" id="upEngine">طوّر المحرك (${150+V4.up.engine*120}🪙)</button>
+ <p>🧲 مغناطيس مستوى ${V4.up.magnet}/5 — جذب نور أقوى</p><button class="v4big" id="upMagnet">طوّر المغناطيس (${120+V4.up.magnet*100}🪙)</button>
+ <p>🤍 هالة مستوى ${V4.up.halo}/5 — نور وإيمان أسرع</p><button class="v4big" id="upHalo">طوّر الهالة (${120+V4.up.halo*100}🪙)</button>`);
+ const buy=(cost,fn)=>{if(S.coins<cost){toast('🪙 عملاتك لا تكفي، اجمع كرات النور والصناديق');return;}S.coins-=cost;fn();sfx.chest();showGarage();};
+ document.getElementById('skinBtn').onclick=()=>buy(50,()=>{V4.skin++;applySkin();unlock('skin');});
+ document.getElementById('upEngine').onclick=()=>{if(V4.up.engine<5)buy(150+V4.up.engine*120,()=>{V4.up.engine++;S.energy=100;unlock('upgrade');});};
+ document.getElementById('upMagnet').onclick=()=>{if(V4.up.magnet<5)buy(120+V4.up.magnet*100,()=>{V4.up.magnet++;unlock('upgrade');});};
+ document.getElementById('upHalo').onclick=()=>{if(V4.up.halo<5)buy(120+V4.up.halo*100,()=>{V4.up.halo++;addFaith(8);unlock('upgrade');});};}
+// ---- achievements + daily ----
+const achDefs={first:'🌟 أول نور',racer:'🏁 بطل الحلقات',skin:'🎨 مصمم جيت',upgrade:'🛠️ مهندس الورشة',
+ quest:'📜 رسول المدينة',balloon:'🎈 صياد البالونات',photo:'📸 مصور المدينة',visit10:'🕌 زائر المعالم',rich:'🪙 جامع الكنوز',night:'🌙 طيار الليل'};
+function unlock(id){if(V4.ach.includes(id))return;V4.ach.push(id);localStorage.setItem('madinahAch',JSON.stringify(V4.ach));
+ toast('🏆 إنجاز جديد: '+achDefs[id],3800);sfx.level();}
+function showAch(){const today=new Date().toDateString();
+ if(!V4.daily||V4.daily.day!==today){V4.daily={day:today,orbs:S.score,visits:S.visitedCount,done:false};
+  localStorage.setItem('madinahDaily',JSON.stringify(V4.daily));}
+ showPanel('<h2>🏆 الإنجازات '+V4.ach.length+'/'+Object.keys(achDefs).length+'</h2><p>'+
+  Object.entries(achDefs).map(([k,v])=>`${V4.ach.includes(k)?'✅':'⬜'} ${v}`).join('<br>')+
+  `</p><h2>📅 تحدي اليوم</h2><p>اجمع نورًا بقيمة 400 نقطة وزر معلمين جدد اليوم.<br>أفضل وقت سباق: ${V4.race.best?V4.race.best.toFixed(1)+' ثانية':'لم تلعب بعد'}<br>جولات New Game+: ${V4.ng}</p>`);}
+function newGamePlus(){V4.ng++;localStorage.setItem('madinahNG',V4.ng);V4.questIdx=0;
+ orbs.forEach(o=>{o.taken=false;o.m.visible=true;});chests.forEach(c=>{c.opened=false;c.lid.rotation.x=0;});
+ S.energy=100;panel.classList.add('hidden');toast('🔁 جولة جديدة +'+V4.ng+'! النور والكنوز عادت، والمكافآت أكبر',4200);sfx.level();}
+// ---- weather ----
+const weathers=['☀️ صافي','🌤️ نسيم','🌧️ مطر خفيف','🌪️ غبار'];
+const rainGeo=new THREE.BufferGeometry();const rainPos=new Float32Array(900*3);
+for(let i=0;i<900;i++){rainPos[i*3]=(Math.random()-.5)*700;rainPos[i*3+1]=Math.random()*320;rainPos[i*3+2]=(Math.random()-.5)*700;}
+rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));
+const rain=new THREE.Points(rainGeo,new THREE.PointsMaterial({color:0x9fd0ff,size:2.2,transparent:true,opacity:.75}));
+rain.visible=false;scene.add(rain);
+// clouds + stars + fireworks helpers (graphics)
+const clouds=[];
+for(let i=0;i<26;i++){const g=new THREE.Group();const a=Math.random()*6.28,r=500+Math.random()*1900;
+ g.position.set(Math.cos(a)*r,420+Math.random()*180,Math.sin(a)*r);scene.add(g);
+ const cm=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:.82});
+ for(let j=0;j<5;j++){const s=sph(22+Math.random()*26,cm,(j-2)*26,Math.random()*10,Math.random()*16-8,g);s.scale.y=.45;s.castShadow=false;}
+ clouds.push({g,sp:2+Math.random()*4});}
+const starGeo=new THREE.BufferGeometry();const starPos=new Float32Array(700*3);
+for(let i=0;i<700;i++){const a=Math.random()*6.28,e=Math.random()*1.2+.15,r=4200;
+ starPos[i*3]=Math.cos(a)*Math.cos(e)*r;starPos[i*3+1]=Math.sin(e)*r;starPos[i*3+2]=Math.sin(a)*Math.cos(e)*r;}
+starGeo.setAttribute('position',new THREE.BufferAttribute(starPos,3));
+const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xffffff,size:9,transparent:true,opacity:0}));
+scene.add(stars);
+function fireworks(x,y,z){for(let i=0;i<46;i++)puff(x+(Math.random()-.5)*90,y+(Math.random()-.5)*70,z+(Math.random()-.5)*90,1.8+Math.random());
+ sfx.chest();}
+function cycleWeather(){V4.weather=(V4.weather+1)%weathers.length;applyWeather();toast('الطقس: '+weathers[V4.weather]);}
+function applyWeather(){rain.visible=V4.weather===2;
+ scene.fog.near=V4.weather===3?420:V4.weather===2?700:1000;
+ scene.fog.far=V4.weather===3?2600:V4.weather===2?3600:5600;
+ if(V4.weather===2)scene.fog.color.setHex(0x9db8cc);}
+// ---- generative music (calm oud-like plucks + pad, no vocals) ----
+const scale=[220,261.6,293.7,329.6,392,440,523.3,587.3];
+function musicTick(dt){if(!V4.music||!AC||muted)return;V4.musicT-=dt;
+ if(V4.musicT<=0){V4.musicT=.42;const n=scale[(V4.musicStep*3+((V4.musicStep/8)|0))%scale.length];
+  tone(n,.5,'triangle',.09);if(V4.musicStep%8===0)tone(110,2.6,'sine',.07);
+  if(V4.musicStep%4===2)tone(n*2,.3,'sine',.035);V4.musicStep++;}}
+// ---- photo mode ----
+const filters=['none','sepia(.45) saturate(1.4)','hue-rotate(28deg) saturate(1.5)','contrast(1.18) saturate(1.25)','grayscale(.35) contrast(1.1)'];
+function photoMode(){V4.photo=!V4.photo;document.getElementById('hud').style.opacity=V4.photo?0:1;
+ dock.style.opacity=V4.photo?0:1;toast(V4.photo?'📸 وضع التصوير: V خروج · B فلتر · Enter حفظ':'📸 خرجت من وضع التصوير');unlock('photo');}
+// dock buttons
+dockBtn('📜<small>مهمة</small>',showQuest);
+dockBtn('🏁<small>سباق</small>',startRace);
+dockBtn('🎈<small>بالونات</small>',spawnBalloons);
+dockBtn('🛠️<small>ورشة</small>',showGarage);
+dockBtn('🏆<small>إنجازات</small>',showAch);
+dockBtn('🌦️<small>طقس</small>',cycleWeather);
+dockBtn('🎵<small>موسيقى</small>',()=>{V4.music=!V4.music;toast(V4.music?'🎵 موسيقى هادئة تعمل':'🔇 الموسيقى توقفت');});
+dockBtn('📸<small>تصوير</small>',photoMode);
+addEventListener('keydown',e=>{
+ if(e.code==='KeyR')startRace();if(e.code==='KeyQ')showQuest();if(e.code==='KeyV')photoMode();
+ if(e.code==='KeyN'){initAudio();V4.music=!V4.music;toast(V4.music?'🎵 موسيقى تعمل':'🔇 موسيقى توقفت');}
+ if(e.code==='KeyB'&&V4.photo){V4.filter=(V4.filter+1)%filters.length;canvas.style.filter=filters[V4.filter];}
+ if(e.code==='Enter'&&V4.photo){renderer.render(scene,camera);const a=document.createElement('a');
+  a.download='madinah-photo.png';a.href=canvas.toDataURL('image/png');a.click();toast('📸 تم حفظ الصورة');}
+ if(e.code==='KeyH')showGarage();});
+// ---- v4 loop ----
+let v4last=performance.now(),v4save=0;
+function v4loop(now){requestAnimationFrame(v4loop);const dt=Math.min(.05,(now-v4last)/1000);v4last=now;
+ const t=now/1000;musicTick(dt);
+ // NPC wave + dialogue
+ npcs.forEach(n=>{n.armR.rotation.x=Math.sin(t*5+n.ph)*.55;n.g.rotation.y=Math.atan2(S.pos.x-n.g.position.x,S.pos.z-n.g.position.z);
+  n.ring.scale.setScalar(1+Math.sin(t*3+n.ph)*.12);if(n.cool>0)n.cool-=dt;
+  if(S.started&&!S.paused&&n.cool<=0&&S.pos.distanceTo(n.g.position)<95){n.cool=26;
+   toast(`💬 ${n.name} عند ${n.place}: ${n.line}`,5200);sfx.bell();addFaith(.6);}});
+ // quest marker + arrow + completion
+ const qt=questTarget();
+ if(qt&&V4.questIdx<questChain.length){questMarker.visible=true;questMarker.position.set(qt.x,190,qt.z);
+  questMarker.material.opacity=.16+Math.sin(t*3)*.07;questMarker.rotation.y+=dt;
+  const dx=qt.x-S.pos.x,dz=qt.z-S.pos.z,dist=Math.hypot(dx,dz);
+  const bearing=Math.atan2(dx,dz);let rel=bearing-S.heading;
+  arrowHud.innerHTML=S.started?`📜 ${questChain[V4.questIdx].t} <span style="display:inline-block;transform:rotate(${(-rel*57.3).toFixed(0)}deg)">⬆️</span> ${Math.round(dist)}م`:'';
+  if(S.started&&!S.paused&&dist<qt.r+80){const q=questChain[V4.questIdx];V4.questIdx++;
+   S.coins+=q.r*(1+V4.ng*.5);addScore(120);addFaith(4);fireworks(qt.x,190,qt.z);unlock('quest');
+   toast(`✅ أنجزت: ${q.t} · +${Math.round(q.r*(1+V4.ng*.5))}🪙`,4600);
+   if(V4.questIdx>=questChain.length)setTimeout(showQuest,1800);}}
+ else{questMarker.visible=false;arrowHud.innerHTML='';}
+ // rings race
+ rings.forEach((r,i)=>{r.m.rotation.z+=dt*.6;
+  r.m.material=V4.race.on&&i===V4.race.idx?ringMatNext:ringMat;
+  const s=V4.race.on&&i===V4.race.idx?1+Math.sin(t*6)*.09:1;r.m.scale.setScalar(s);});
+ if(V4.race.on){const r=rings[V4.race.idx];
+  raceHud.innerHTML=`🏁 حلقة ${V4.race.idx+1}/12 · ⏱️ ${((now-V4.race.t0)/1000).toFixed(1)}ث`;
+  if(S.pos.distanceTo(r.m.position)<30){sfx.collect(V4.race.idx);burst(r.x,r.y,r.z,22);V4.race.idx++;
+   if(V4.race.idx>=rings.length)endRace();else toast('⭕ حلقة! التالية سماوية',1400);}}
+ // balloons
+ V4.balloons.forEach(b=>{if(b.taken)return;b.g.position.y+=Math.sin(t*1.6+b.ph)*dt*7;b.g.rotation.y+=dt*.8;
+  if(S.started&&S.pos.distanceTo(b.g.position)<20){b.taken=true;b.g.visible=false;V4.balloonScore++;
+   S.coins+=25;addScore(40);sfx.pickup();floatNum('🎈 +25🪙');burst(b.g.position.x,b.g.position.y,b.g.position.z,16);
+   if(V4.balloonScore>=10){unlock('balloon');showPanel('<h2>🎈 فزت بلعبة البالونات!</h2><p>لمست البالونات العشرة كلها. +250🪙 إجمالًا.</p>');}}});
+ // weather effects
+ if(V4.weather===2){rain.position.set(S.pos.x,0,S.pos.z);
+  const p=rainGeo.attributes.position;for(let i=0;i<900;i++){let y=p.getY(i)-dt*260;if(y<0)y=320;p.setY(i,y);}p.needsUpdate=true;}
+ if(S.started&&!S.paused&&(V4.weather===1||V4.weather===3))S.pos.x+=dt*(V4.weather===3?17:5); // wind push
+ V4.weatherT+=dt;if(V4.weatherT>95){V4.weatherT=0;V4.weather=(V4.weather+1)%weathers.length;applyWeather();
+  if(S.started)toast('🌦️ تغيّر الطقس: '+weathers[V4.weather]);}
+ // graphics life: clouds drift, stars at night, halo sparkle
+ clouds.forEach(c=>{c.g.position.x+=dt*c.sp;if(c.g.position.x>2600)c.g.position.x=-2600;});
+ stars.material.opacity=S.timeIdx===2?.95:S.timeIdx===1?.3:0;
+ if(S.timeIdx===2)unlock('night');
+ if(S.started&&Math.random()<.25)puff(S.pos.x+(Math.random()-.5)*16,S.pos.y+7+Math.random()*5,S.pos.z+(Math.random()-.5)*16,1.1);
+ // upgrade effects: engine energy regen, magnet pull, halo faith trickle
+ if(S.started&&!S.paused){S.energy=Math.min(100,S.energy+dt*V4.up.engine*.55);
+  if(V4.up.magnet>0)orbs.forEach(o=>{if(!o.taken&&o.m.position.distanceTo(S.pos)<42+V4.up.magnet*22)o.m.position.lerp(S.pos,dt*2.4);});
+  if(V4.up.halo>0&&Math.random()<dt*.2)addFaith(.12);}
+ if(S.score>0)unlock('first');if(S.visitedCount>=10)unlock('visit10');if(S.coins>=800)unlock('rich');
+ v4save+=dt;if(v4save>5){v4save=0;try{localStorage.setItem('madinahV4',JSON.stringify({q:V4.questIdx,skin:V4.skin,up:V4.up}));}catch(e){}}
+}
+try{const sv4=JSON.parse(localStorage.getItem('madinahV4')||'null');
+ if(sv4){V4.questIdx=sv4.q||0;V4.skin=sv4.skin||0;Object.assign(V4.up,sv4.up||{});applySkin();}}catch(e){}
+requestAnimationFrame(v4loop);
+window.__v4={V4,startRace,showQuest,showGarage,showAch,spawnBalloons,cycleWeather,photoMode,npcs,rings,questChain};
+// screenshot views v4: ?auto=1&view=race|npc|balloons|weather
+{const q=new URLSearchParams(location.search);const v=q.get('view');
+ if(q.get('auto')&&v==='race'){startRace();const r=rings[0];S.pos.set(r.x-Math.sin(S.heading)*0,r.y,r.z+150);S.heading=Math.PI;}
+ if(q.get('auto')&&v==='npc'&&npcs[0]){S.pos.set(npcs[0].g.position.x+55,60,npcs[0].g.position.z+120);S.heading=Math.PI;}
+ if(q.get('auto')&&v==='balloons'){spawnBalloons();if(V4.balloons[0])S.pos.set(V4.balloons[0].g.position.x,V4.balloons[0].g.position.y,V4.balloons[0].g.position.z+150);S.heading=Math.PI;}
+ if(q.get('auto')&&v==='weather'){V4.weather=2;applyWeather();S.pos.set(-260,170,420);S.heading=Math.PI*.9;}
+ if(q.get('auto'))camera.position.set(S.pos.x-Math.sin(S.heading)*58,S.pos.y+17,S.pos.z-Math.cos(S.heading)*58);}
